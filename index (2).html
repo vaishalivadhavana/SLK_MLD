@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Malware Investigator's Toolkit: interactive board</title>
+<meta name="description" content="An interactive, draggable board of free malware investigation tools for law enforcement trainees, with plain-language explanations, how-to steps, worked examples and links.">
+<style>
+:root{
+  --ink:#141414; --ink2:#2e2e2e; --mut:#5a5a5a; --line:#cfcfcf; --soft:#f1f1f1; --paper:#ffffff; --bg:#e9e9e9;
+  --serif:Cambria,Georgia,"Times New Roman",serif; --sans:Calibri,"Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.4}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+header.top{background:var(--ink2);color:#fff;padding:22px 28px 18px}
+header.top h1{font-family:var(--serif);font-size:clamp(24px,3.2vw,38px);margin:0 0 4px}
+header.top p{margin:0;color:#dcdcdc;max-width:900px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 28px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:50}
+.bar input[type=search]{flex:1 1 220px;min-width:180px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--ink2);background:#fff;border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:600;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink2);color:#fff}
+.btn{border:1px solid var(--ink2);background:#fff;border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:600;font-size:14px}
+.btn:hover{background:var(--soft)}
+.btn.dark{background:var(--ink2);color:#fff}.btn.dark:hover{background:#000}
+.tog{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;cursor:pointer}
+.wrap{max-width:1500px;margin:0 auto;padding:16px 28px 120px}
+.tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;background:var(--ink2);color:#fff;border-radius:12px;padding:14px;margin-bottom:14px;position:relative}
+.tips b{display:block;margin-bottom:2px}
+.tips div{font-size:14px;color:#e6e6e6}
+.tips .x{position:absolute;top:6px;right:8px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer}
+.finder{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.finder label{font-weight:700}
+.finder select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);min-width:260px;max-width:100%}
+#finderMsg{color:var(--mut);font-size:14px}
+.boardWrap{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:auto;height:min(74vh,780px);position:relative}
+.board{position:relative;width:1480px;height:1240px;background-image:radial-gradient(#c9c9c9 1px,transparent 1px);background-size:20px 20px}
+.lane{position:absolute;top:10px;font-family:var(--serif);font-weight:700;font-size:18px;color:var(--ink2);display:none}
+.board.lanes .lane{display:block}
+.card{position:absolute;width:262px;background:var(--paper);border:1.5px solid var(--ink2);border-radius:12px;padding:12px 14px 12px;cursor:grab;user-select:none;touch-action:none;box-shadow:0 2px 0 rgba(0,0,0,.12);transition:opacity .2s,box-shadow .15s}
+.board.animating .card,.board.animating .note{transition:left .5s cubic-bezier(.2,.8,.2,1),top .5s cubic-bezier(.2,.8,.2,1),opacity .2s}
+.card.drag{cursor:grabbing;box-shadow:0 14px 28px rgba(0,0,0,.28);transform:rotate(-1.2deg) scale(1.03)}
+.card.dim{opacity:.18}
+.card.hl{animation:pulse 1s ease 3;border-width:3px}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(20,20,20,.25)}}
+.card .row{display:flex;gap:10px;align-items:center}
+.badge{flex:none;width:38px;height:38px;border-radius:50%;background:var(--ink2);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.card h3{margin:0;font-size:17px;line-height:1.15}
+.card .cat{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:700}
+.card p{margin:8px 0 8px;font-size:14px;color:var(--ink2)}
+.card .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tag{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid var(--ink2)}
+.tag.f{background:var(--ink2);color:#fff}
+.card .go{margin-left:auto;font-size:13px;font-weight:700;text-decoration:underline;background:none;border:0;cursor:pointer;padding:0}
+.note{position:absolute;width:200px;background:#f7f7f7;border:1.5px dashed var(--mut);border-radius:8px;box-shadow:0 2px 0 rgba(0,0,0,.1)}
+.note .h{display:flex;justify-content:space-between;align-items:center;background:#dcdcdc;border-radius:6px 6px 0 0;padding:3px 8px;font-size:12px;font-weight:700;cursor:grab;touch-action:none;user-select:none}
+.note .h button{background:none;border:0;cursor:pointer;font-size:16px}
+.note .t{padding:8px;min-height:70px;font-size:14px;outline:none;white-space:pre-wrap}
+.hint{color:var(--mut);font-size:13px;margin:8px 2px 18px}
+section.lab{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:18px}
+section.lab h2{font-family:var(--serif);margin:0 0 4px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:10px}
+.grid2 input{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.hash{font-family:"Courier New",monospace;font-size:13px;word-break:break-all;background:var(--ink2);color:#fff;border-radius:8px;padding:10px;margin-top:8px;min-height:62px}
+.hash mark{background:#fff;color:#000;border-radius:2px}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:10px}
+.res a{display:block;border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink);text-decoration:none;background:var(--soft)}
+.res a:hover{background:#e3e3e3}
+.res a b{display:block}.res a span{font-size:13px;color:var(--mut)}
+footer{max-width:1500px;margin:0 auto;padding:0 28px 140px;color:var(--mut);font-size:14px}
+/* drawer */
+.drawer{position:fixed;top:0;right:0;height:100%;width:min(460px,100%);background:#fff;border-left:2px solid var(--ink2);z-index:80;transform:translateX(105%);transition:transform .3s ease;overflow:auto;padding:20px 22px 120px}
+.drawer.open{transform:none}
+.drawer h2{font-family:var(--serif);margin:6px 0 2px;font-size:28px}
+.drawer .close{position:absolute;top:10px;right:14px;font-size:28px;background:none;border:0;cursor:pointer}
+.drawer h4{margin:16px 0 4px;text-transform:uppercase;letter-spacing:.08em;font-size:12px;color:var(--mut)}
+.drawer .think{background:var(--ink2);color:#fff;border-radius:10px;padding:12px 14px}
+.drawer ol{padding-left:0;margin:0;list-style:none}
+.drawer li.step{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--soft)}
+.drawer li.step input{margin-top:5px;width:18px;height:18px;flex:none}
+.drawer li.step.done span{text-decoration:line-through;color:var(--mut)}
+.drawer .ex{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.drawer .warn{border:2px solid var(--ink2);border-radius:10px;padding:10px 12px;font-weight:600}
+.drawer .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:70;display:none}.scrim.on{display:block}
+/* dock */
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--ink2);color:#fff;z-index:60;padding:10px 28px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-top:3px solid #000;transition:background .15s}
+.dock.over{background:#000;outline:4px dashed #fff;outline-offset:-8px}
+.dock b{font-family:var(--serif);font-size:17px}
+.dock .items{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 300px}
+.dock .empty{color:#cfcfcf;font-size:14px}
+.kit{display:flex;align-items:center;gap:6px;background:#fff;color:var(--ink);border-radius:999px;padding:3px 6px 3px 10px;font-size:14px;font-weight:600}
+.kit button{border:0;background:var(--soft);border-radius:50%;width:22px;height:22px;cursor:pointer}
+.dock .btn{background:#fff;color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000;color:#fff;padding:8px 16px;border-radius:999px;z-index:90;opacity:0;pointer-events:none;transition:opacity .25s}
+.toast.on{opacity:1}
+@media (max-width:640px){.bar,.wrap,footer{padding-left:14px;padding-right:14px}.dock{padding:8px 14px}}
+@media print{.bar,.dock,.drawer,.finder,.tips,.boardWrap,section.lab{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Malware Investigator's Toolkit</h1>
+  <p>A free-tools board for officers. Drag the cards around, click one to see what it is, how to use it, a worked example and the official link. Everything is explained in plain language.</p>
+</header>
+
+<div class="bar" role="toolbar" aria-label="Board controls">
+  <input type="search" id="q" placeholder="Search tools, e.g. email, phone, ransomware" aria-label="Search tools">
+  <div class="chips" id="chips" aria-label="Filter by group"></div>
+  <button class="btn" id="bCat" title="Group cards in columns">By group</button>
+  <button class="btn" id="bGrid" title="Tidy grid">Tidy grid</button>
+  <button class="btn" id="bScatter" title="Scatter for fun">Scatter</button>
+  <label class="tog"><input type="checkbox" id="snap"> Snap to grid</label>
+  <button class="btn" id="bNote">+ Sticky note</button>
+  <button class="btn dark" id="bReset">Reset board</button>
+</div>
+
+<main class="wrap">
+  <div class="tips" id="tips">
+    <button class="x" id="tipsX" aria-label="Hide tips">&times;</button>
+    <div><b>1. Drag</b>Pick up any card and move it. Arrange the board your own way.</div>
+    <div><b>2. Click</b>Tap a card (or press Enter) to open the guide, steps and link.</div>
+    <div><b>3. Ask</b>Not sure which tool? Use the question finder below.</div>
+    <div><b>4. Build a kit</b>Drop cards on the black bar at the bottom to make a case checklist.</div>
+    <div><b>5. Keyboard</b>Tab to a card, then use arrow keys to move it. Hold Shift to move faster.</div>
+  </div>
+
+  <div class="finder">
+    <label for="ask">Which tool do I need?</label>
+    <select id="ask"><option value="">Pick your question...</option></select>
+    <span id="finderMsg" aria-live="polite"></span>
+  </div>
+
+  <div class="boardWrap" id="bw"><div class="board" id="board" aria-label="Tool board"></div></div>
+  <p class="hint">Tip: double-click an empty spot on the board to drop a sticky note. Your layout, notes and kit are saved in this browser only.</p>
+
+  <section class="lab" id="lab">
+    <h2>Hash lab: a file's fingerprint</h2>
+    <p>A hash is a short code worked out from a file. Same file gives the same code anywhere in the world. Change one tiny thing and the whole code changes. Type below and watch. Highlighted characters are the ones that differ.</p>
+    <div class="grid2">
+      <div><label for="t1"><b>Text A</b></label><input id="t1" value="Hello"><div class="hash" id="h1"></div></div>
+      <div><label for="t2"><b>Text B</b></label><input id="t2" value="Hello!"><div class="hash" id="h2"></div></div>
+    </div>
+    <p id="diffMsg" style="font-weight:700"></p>
+    <p style="color:var(--mut);font-size:14px">On a real case you hash the suspect file, then search that hash on VirusTotal. Searching a hash shares nothing about the victim. Uploading the file does.</p>
+  </section>
+
+  <section class="lab">
+    <h2>Quick commands</h2>
+    <p>Copy and paste on an authorised, isolated test machine. Click a box to copy.</p>
+    <div class="res" id="cmds"></div>
+  </section>
+
+  <section class="lab">
+    <h2>Where to report and learn more</h2>
+    <div class="res">
+      <a href="https://www.cert.gov.lk" target="_blank" rel="noopener noreferrer"><b>Sri Lanka CERT|CC (SLCERT)</b><span>Report incidents and get technical help.</span></a>
+      <a href="https://www.nomoreransom.org" target="_blank" rel="noopener noreferrer"><b>No More Ransom</b><span>Free decryptors and prevention advice.</span></a>
+      <a href="https://www.eicar.org/download-anti-malware-testfile/" target="_blank" rel="noopener noreferrer"><b>EICAR test file</b><span>Harmless file for safe practice.</span></a>
+      <a href="https://learn.microsoft.com/sysinternals/" target="_blank" rel="noopener noreferrer"><b>Sysinternals Suite</b><span>Microsoft's free system tools.</span></a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p><b>Use responsibly.</b> For training and lawful investigation only. Run tools only on devices you are authorised to examine. Never run real malware outside an isolated lab. Public sandboxes and checkers can make uploads visible to others: search by hash first, and never upload victim documents. Links open the tools' own official sites; check their current terms before use.</p>
+</footer>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Tool details" aria-hidden="true"></aside>
+<div class="dock" id="dock" aria-label="My case kit">
+  <b>My case kit</b>
+  <div class="items" id="kitItems"></div>
+  <button class="btn" id="kitCopy">Copy checklist</button>
+  <button class="btn" id="kitPrint">Print</button>
+  <button class="btn" id="kitClear">Clear</button>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ---------- data ---------- */
+const CATS={check:"Check",watch:"Watch",capture:"Capture",recover:"Identify, recover, report",practice:"Practice"};
+const TOOLS=[
+{id:"vt",name:"VirusTotal",cat:"check",lvl:"Easy",ic:"VT",tag:"Ask 70 antivirus engines about a file, link or hash.",
+ think:"Showing one X-ray to 70 doctors and counting how many say it looks wrong.",
+ when:"You have a suspicious file, link or hash and want a quick opinion without running it.",
+ steps:["Do not open the file. Note who sent it and when.","Compute its SHA-256 hash (see Quick commands below).","Open VirusTotal and use the Search tab. Paste the hash. No upload needed.","Read the score and the family names. Many engines agreeing on one family name is strong evidence.","Record the hash, score, family names and date in your case notes."],
+ ex:"A customer forwards BankUpdate.apk. You paste its hash and see 48 of 70 engines flag it, many calling it a banking trojan. Treat it as malicious and record the family name.",
+ warn:"Uploading a file can make it visible to others. Search by hash first. Never upload case documents.",
+ url:"https://www.virustotal.com",q:["file","link"]},
+{id:"urlhaus",name:"URLhaus",cat:"check",lvl:"Easy",ic:"UH",tag:"A list of web links known to spread malware.",
+ think:"A police wanted-poster board for bad web addresses.",
+ when:"A victim received a link and you want to know if it has already been reported.",
+ steps:["Copy the link without clicking it.","Open URLhaus and search the link or its domain.","If listed, note the malware family, date added and status.","Add it to your IOC sheet and ask the platform or ISP to act."],
+ ex:"A courier SMS links to a strange site. URLhaus shows the address was reported two days ago as hosting a fake app. You now have supporting evidence.",
+ warn:"Do not visit listed links. Copy and search only.",url:"https://urlhaus.abuse.ch",q:["link"]},
+{id:"bazaar",name:"MalwareBazaar",cat:"check",lvl:"Easy",ic:"MB",tag:"A library of known malware files, searchable by hash.",
+ think:"A wanted-poster board for files, searched by fingerprint.",
+ when:"You have a file hash and want to know what family it belongs to.",
+ steps:["Compute the SHA-256 of the suspect file.","Open MalwareBazaar and paste the hash in the search box.","If found, read the family name, tags and first-seen date.","Record the result next to the hash in your notes."],
+ ex:"Hash from a forwarded APK matches an entry tagged as an Android banking trojan. That confirms the family without running anything.",
+ warn:"Do not download samples on a normal computer. View the information only.",url:"https://bazaar.abuse.ch",q:["file"]},
+{id:"hdr",name:"Email header analyser",cat:"check",lvl:"Easy",ic:"@",tag:"Reads the hidden postmark of an email to spot a fake sender.",
+ think:"The postmark on an envelope. The name on the front can lie, the postmark shows where it really came from.",
+ when:"A victim got a bank, courier or tax email that looks suspicious.",
+ steps:["In the mail app choose Show original or View source and copy the full header.","Paste it into Google Admin Toolbox Messageheader or MXToolbox.","Compare the From address with Return-Path and the Received lines.","Check SPF, DKIM and DMARC. Fail means be suspicious.","Save the original .eml file and any attachment with its hash."],
+ ex:"From says Bank Support but Return-Path is a different domain and SPF and DMARC fail. The email is spoofed.",
+ warn:"Headers can contain personal data. Use trusted analysers and keep the original file.",url:"https://toolbox.googleapps.com/apps/messageheader/",url2:"https://mxtoolbox.com/EmailHeaders.aspx",q:["email"]},
+{id:"sandbox",name:"Online sandboxes (ANY.RUN, Tria.ge, Hybrid Analysis)",cat:"watch",lvl:"Easy",ic:"SB",tag:"Run a suspect file in a safe test computer and watch what it does.",
+ think:"A glass-walled test room. You watch the suspect through the glass and nothing reaches you.",
+ when:"The hash is unknown, the file is not sensitive, or you want to read what a known family does.",
+ steps:["Search by hash first. Many public reports already exist.","Open the report and look at the process tree: which program started which.","Check the network tab: which addresses did it contact?","Read the behaviour tags: persistence, password theft, and so on.","Note the contacted addresses as indicators."],
+ ex:"Process tree shows winword.exe starting cmd.exe starting powershell.exe. A Word file should never do that, so a macro launched a script.",
+ warn:"Public uploads can be seen by others. Never submit victim documents.",url:"https://any.run",url2:"https://tria.ge",url3:"https://www.hybrid-analysis.com",q:["run"]},
+{id:"procexp",name:"Process Explorer",cat:"watch",lvl:"Medium",ic:"PE",tag:"Task Manager with X-ray vision.",
+ think:"A family tree of every running program with its ID card.",
+ when:"A computer behaves oddly and you want to know which running program does not belong.",
+ steps:["Run as administrator on an authorised machine.","Options menu: tick Verify Image Signatures and Check VirusTotal.com.","Sort by Verified Signer and look at unsigned entries first.","Check each odd program's folder, parent program and spelling.","Photograph or save the screen and note the time."],
+ ex:"A svchost.exe sits in the Downloads folder, unsigned, started by cmd.exe. Real svchost.exe lives in System32 and is started by services.exe. This is an imitation.",
+ warn:"Every action changes the machine slightly. Log what you did and when.",url:"https://learn.microsoft.com/sysinternals/downloads/process-explorer",q:["program"]},
+{id:"autoruns",name:"Autoruns",cat:"watch",lvl:"Medium",ic:"AR",tag:"Shows everything set to start by itself.",
+ think:"The morning duty roster. If a name on it is unknown, ask who added it.",
+ when:"You suspect something stays on after a restart, or you want to find where malware hides.",
+ steps:["Run as administrator.","Options: tick Hide Microsoft Entries and Verify Code Signatures.","Open the Logon, Scheduled Tasks and Services tabs.","Look for entries with no publisher or a path in AppData, Temp or Public.","Right-click an unknown entry and choose Search Online. Record its path and hash."],
+ ex:"updater32.exe in C:\\Users\\Public is set to run at every login with no publisher. Real updaters are signed and live in Program Files.",
+ warn:"Do not delete entries on evidence machines. Record them only.",url:"https://learn.microsoft.com/sysinternals/downloads/autoruns",q:["startup"]},
+{id:"tcpview",name:"TCPView and netstat",cat:"watch",lvl:"Medium",ic:"TV",tag:"Shows who the computer is talking to right now.",
+ think:"The call log of the computer.",
+ when:"You suspect a hidden program is phoning an attacker.",
+ steps:["Open TCPView, or run: netstat -ano | findstr ESTABLISHED","Look at the remote addresses. Which are unknown?","Note the PID, the program's ID number, of each odd connection.","Find the program path from the PID (Process Explorer or Get-Process -Id).","Look for repeated connections to the same address. That pattern is a beacon."],
+ ex:"PID 4120 keeps connecting to one unknown address, and the program sits in a Public folder. Record the address and file hash, then check both.",
+ warn:"A connection list is a snapshot. Save output to a file with the time.",url:"https://learn.microsoft.com/sysinternals/downloads/tcpview",q:["talking"]},
+{id:"wireshark",name:"Wireshark",cat:"capture",lvl:"Harder",ic:"WS",tag:"Records and shows network traffic.",
+ think:"CCTV for the network. Replay it to see who visited, when and for how long.",
+ when:"You need proof of what travelled over the network and have the authority to capture it.",
+ steps:["Confirm legal authority to capture traffic.","Choose the correct network interface and start capture.","Use filters such as ip.addr == address to focus on one device.","Save the capture file and hash it.","Document time, device and filter used."],
+ ex:"A capture shows the same machine contacting one server every 5 minutes: a beacon.",
+ warn:"Captures can contain private data. Handle as evidence.",url:"https://www.wireshark.org",q:["talking"]},
+{id:"ftk",name:"FTK Imager",cat:"capture",lvl:"Medium",ic:"FI",tag:"Captures memory and makes exact copies of disks, with a hash.",
+ think:"A photocopier that makes a perfect copy, so you never work on the original.",
+ when:"You need evidence preserved properly before analysis.",
+ steps:["Connect a write-blocker for disk imaging.","Capture memory first, because it vanishes at power-off.","Create the disk image and let the tool hash it.","Verify the hash matches before and after copying.","Seal and log it in the chain-of-custody form."],
+ ex:"Officer A captures RAM at 10:45, records the hash and stores it in sealed USB 07.",
+ warn:"Follow your unit's forensic procedure. Never work on the original.",url:"https://www.exterro.com/ftk-imager",q:["copy"]},
+{id:"mvt",name:"MVT (Mobile Verification Toolkit)",cat:"capture",lvl:"Harder",ic:"MV",tag:"Checks Android and iPhone backups for spyware traces.",
+ think:"A specialist health check for a phone.",
+ when:"A phone may carry spyware and you have a trained examiner and legal authority.",
+ steps:["Preserve the phone. Do not reset it.","Take a backup or acquisition by approved means.","Run MVT's checks with current indicator lists.","Review the report with a trained examiner.","Record findings in the case file."],
+ ex:"MVT matches a known spyware indicator in a phone backup. The finding goes to specialists.",
+ warn:"Needs training. Do not factory reset the phone.",url:"https://docs.mvt.re",q:["phone"]},
+{id:"playprotect",name:"Google Play Protect",cat:"capture",lvl:"Easy",ic:"PP",tag:"Built-in scan for risky Android apps.",
+ think:"The phone's own security guard checking installed apps.",
+ when:"You need a quick first look at apps on an Android phone.",
+ steps:["Put the phone in airplane mode if safe.","Open Play Store, then Play Protect, then Scan.","Note any apps it flags.","Open Settings, Apps, Special access and check Accessibility, Device admin and Notification access.","Photograph the findings. Do not factory reset."],
+ ex:"An app with a bank logo has Accessibility and SMS rights. It is not on the official store. Strong sign of a fake banking app.",
+ warn:"A clean scan does not prove the phone is safe.",url:"https://support.google.com/googleplay/answer/2812853",q:["phone"]},
+{id:"idr",name:"ID Ransomware",cat:"recover",lvl:"Easy",ic:"ID",tag:"Names the ransomware from the note and one locked file.",
+ think:"Identifying the make of a lock.",
+ when:"Files have been locked and you need the family name.",
+ steps:["Photograph the ransom note and save a copy.","Copy one small locked file.","Upload the note and that one file to ID Ransomware.","Record the family name it reports.","Search that name on No More Ransom."],
+ ex:"The tool reports a known family. You now know which free decryptor, if any, to look for.",
+ warn:"Upload only the note and one sample file, never case data.",url:"https://id-ransomware.malwarehunterteam.com",q:["ransom"]},
+{id:"nmr",name:"No More Ransom",cat:"recover",lvl:"Easy",ic:"NM",tag:"Free decryptors for many ransomware families.",
+ think:"Checking whether the lock maker published a spare key.",
+ when:"You know the family and want to see if recovery without paying is possible.",
+ steps:["Get the family name from ID Ransomware.","Search the Decryption Tools page on nomoreransom.org.","If a decryptor exists, follow its instructions on a copy of the files.","Never run it on the only copy.","Report the case to SLCERT."],
+ ex:"A decryptor exists for the family found. The files are recovered without paying.",
+ warn:"Always work on copies. Do not pay or negotiate without legal and management advice.",url:"https://www.nomoreransom.org",q:["ransom"]},
+{id:"slcert",name:"SLCERT (report an incident)",cat:"recover",lvl:"Easy",ic:"SL",tag:"Sri Lanka's national computer emergency response team.",
+ think:"The national emergency number for computer incidents.",
+ when:"There is a ransomware, intrusion, scam or breach incident to report.",
+ steps:["Collect the basic facts: what, when, which systems.","Gather indicators: hashes, addresses, wallet, contact email.","Contact SLCERT through its official channels.","Keep a reference number in the case file.","Ask for early preservation of logs."],
+ ex:"After a hospital ransomware case you send the ransom note, wallet address and timeline to SLCERT and your unit.",
+ warn:"Check the official site for current contact details.",url:"https://www.cert.gov.lk",q:["report"]},
+{id:"eicar",name:"EICAR test file",cat:"practice",lvl:"Easy",ic:"EI",tag:"A harmless file every antivirus must flag.",
+ think:"A fire drill: loud, but nobody is in danger.",
+ when:"Training, demos and testing that your tools work.",
+ steps:["Use an isolated test machine.","Download the test string from the EICAR site, or paste it into Notepad.","Save it as eicar.txt and watch the antivirus react.","Compute its hash and look it up on VirusTotal.","Explain that the same steps work for a real suspect file."],
+ ex:"Defender deletes the file instantly. That is the expected result and proves the workflow.",
+ warn:"It is harmless by design, but still use a test machine.",url:"https://www.eicar.org/download-anti-malware-testfile/",q:["practice"]},
+{id:"hashcmd",name:"Get-FileHash and certutil",cat:"check",lvl:"Easy",ic:"#",tag:"Built-in Windows commands to hash a file.",
+ think:"Taking the fingerprint of a file.",
+ when:"Before any lookup or when preserving evidence.",
+ steps:["Open PowerShell.","Run: Get-FileHash sample.exe -Algorithm SHA256","Or run: certutil -hashfile sample.exe SHA256","Copy the 64-character result into your notes.","Recompute after copying and confirm it matches."],
+ ex:"Two copies give the same hash, so the copy is exact. A different hash means something changed.",
+ warn:"Hash a copy, not the only original.",url:"https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/get-filehash",q:["file"]}
+];
+const QUESTIONS=[
+ ["file","Is this file known to be bad?",["hashcmd","vt","bazaar"]],
+ ["link","Is this link or website bad?",["vt","urlhaus"]],
+ ["run","What does this file do when it runs?",["sandbox"]],
+ ["program","Which program on this PC looks fake?",["procexp"]],
+ ["startup","What starts by itself after restart?",["autoruns"]],
+ ["talking","Who is this computer talking to?",["tcpview","wireshark"]],
+ ["email","Is this email fake?",["hdr"]],
+ ["ransom","Files are locked. Which ransomware, any free fix?",["idr","nmr"]],
+ ["copy","I need an exact copy as evidence",["ftk","hashcmd"]],
+ ["phone","Is this phone spied on?",["playprotect","mvt"]],
+ ["report","Where do I report an incident?",["slcert"]],
+ ["practice","I want to practise safely",["eicar"]]
+];
+const CMDS=[
+ ["Hash a file (PowerShell)","Get-FileHash sample.exe -Algorithm SHA256"],
+ ["Hash a file (older tool)","certutil -hashfile sample.exe SHA256"],
+ ["Live connections","netstat -ano | findstr ESTABLISHED"],
+ ["Top CPU programs","Get-Process | Sort CPU -desc | select -first 10"],
+ ["Start-up commands","Get-CimInstance Win32_StartupCommand"],
+ ["Who is an administrator","Get-LocalGroupMember Administrators"],
+ ["Are safety copies present","vssadmin list shadows"]
+];
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const board=$("#board"),bw=$("#bw"),dock=$("#dock");
+const BW=1480,BH=1240,CW=262,CH=170;
+let state={pos:{},notes:[],kit:[],steps:{},tipsHidden:false,snap:false};
+let filterCat="all",query="",z=10;
+function load(){try{const s=JSON.parse(localStorage.getItem("mtk1")||"null");if(s)state=Object.assign(state,s)}catch(e){}}
+function save(){try{localStorage.setItem("mtk1",JSON.stringify(state))}catch(e){}}
+function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),1800)}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function copy(text,msg){(navigator.clipboard?navigator.clipboard.writeText(text):Promise.reject()).then(()=>toast(msg||"Copied")).catch(()=>{const t=document.createElement("textarea");t.value=text;document.body.appendChild(t);t.select();try{document.execCommand("copy");toast(msg||"Copied")}catch(e){toast("Copy not available")}t.remove()})}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function snapv(v){return state.snap?Math.round(v/20)*20:v}
+
+/* ---------- layouts ---------- */
+const catKeys=Object.keys(CATS);
+function layoutCat(){
+  const colW=CW+24;const counts={};
+  TOOLS.forEach(t=>{const i=catKeys.indexOf(t.cat);counts[t.cat]=(counts[t.cat]||0);state.pos[t.id]={x:20+i*colW,y:56+counts[t.cat]*(CH+36)};counts[t.cat]++});
+}
+function layoutGrid(){TOOLS.forEach((t,i)=>{state.pos[t.id]={x:20+(i%5)*(CW+22),y:20+Math.floor(i/5)*(CH+40)}})}
+function layoutScatter(){TOOLS.forEach(t=>{state.pos[t.id]={x:Math.random()*(BW-CW-40)+20,y:Math.random()*(BH-CH-120)+20}})}
+function setLanes(on){board.classList.toggle("lanes",on);state.lanes=on}
+function animate(fn){board.classList.add("animating");fn();applyPos();save();setTimeout(()=>board.classList.remove("animating"),600)}
+
+/* ---------- render ---------- */
+const cardEls={};
+function build(){
+  catKeys.forEach((k,i)=>{const l=document.createElement("div");l.className="lane";l.style.left=(20+i*(CW+24))+"px";l.textContent=CATS[k];board.appendChild(l)});
+  TOOLS.forEach(t=>{
+    const c=document.createElement("div");c.className="card";c.tabIndex=0;c.dataset.id=t.id;c.setAttribute("role","button");
+    c.setAttribute("aria-label",t.name+". "+t.tag+" Press Enter for details, arrow keys to move.");
+    c.innerHTML='<div class="row"><div class="badge">'+esc(t.ic)+'</div><div><div class="cat">'+esc(CATS[t.cat])+'</div><h3>'+esc(t.name)+'</h3></div></div><p>'+esc(t.tag)+'</p><div class="meta"><span class="tag f">FREE</span><span class="tag">'+esc(t.lvl)+'</span><button class="go" tabindex="-1">Guide &rarr;</button></div>';
+    board.appendChild(c);cardEls[t.id]=c;wireCard(c,t);
+  });
+  state.notes.forEach(addNoteEl);
+}
+function applyPos(){TOOLS.forEach(t=>{const p=state.pos[t.id];if(!p)return;const c=cardEls[t.id];c.style.left=p.x+"px";c.style.top=p.y+"px"})}
+function applyFilter(){
+  TOOLS.forEach(t=>{
+    const hay=(t.name+" "+t.tag+" "+t.when+" "+CATS[t.cat]+" "+t.q.join(" ")).toLowerCase();
+    const ok=(filterCat==="all"||t.cat===filterCat)&&(!query||hay.includes(query));
+    cardEls[t.id].classList.toggle("dim",!ok);
+  });
+}
+
+/* ---------- drag ---------- */
+function wireCard(c,t){
+  let sx,sy,ox,oy,moved=false,id=null;
+  c.addEventListener("pointerdown",e=>{
+    if(e.button!==0)return;
+    id=e.pointerId;c.setPointerCapture(id);sx=e.clientX;sy=e.clientY;
+    const p=state.pos[t.id];ox=p.x;oy=p.y;moved=false;c.style.zIndex=++z;
+  });
+  c.addEventListener("pointermove",e=>{
+    if(id!==e.pointerId)return;
+    const dx=e.clientX-sx,dy=e.clientY-sy;
+    if(!moved&&Math.hypot(dx,dy)>5){moved=true;c.classList.add("drag")}
+    if(moved){
+      const p=state.pos[t.id];p.x=clamp(ox+dx,0,BW-CW);p.y=clamp(oy+dy,0,BH-CH);
+      c.style.left=p.x+"px";c.style.top=p.y+"px";
+      const r=dock.getBoundingClientRect();dock.classList.toggle("over",e.clientY>r.top);
+    }
+  });
+  const end=e=>{
+    if(id!==e.pointerId)return;id=null;
+    try{c.releasePointerCapture(e.pointerId)}catch(_){}
+    c.classList.remove("drag");
+    if(moved){
+      const r=dock.getBoundingClientRect();
+      if(e.clientY>r.top){addKit(t.id);}
+      dock.classList.remove("over");
+      const p=state.pos[t.id];p.x=snapv(p.x);p.y=snapv(p.y);c.style.left=p.x+"px";c.style.top=p.y+"px";save();
+    }else openDrawer(t.id);
+  };
+  c.addEventListener("pointerup",end);c.addEventListener("pointercancel",e=>{dock.classList.remove("over");end(e)});
+  c.addEventListener("keydown",e=>{
+    if(e.key==="Enter"||e.key===" "){e.preventDefault();openDrawer(t.id);return}
+    const d=e.shiftKey?40:10,p=state.pos[t.id];let ch=true;
+    if(e.key==="ArrowLeft")p.x-=d;else if(e.key==="ArrowRight")p.x+=d;else if(e.key==="ArrowUp")p.y-=d;else if(e.key==="ArrowDown")p.y+=d;else ch=false;
+    if(ch){e.preventDefault();p.x=clamp(p.x,0,BW-CW);p.y=clamp(p.y,0,BH-CH);c.style.left=p.x+"px";c.style.top=p.y+"px";save()}
+  });
+}
+
+/* ---------- notes ---------- */
+function addNoteEl(n){
+  const el=document.createElement("div");el.className="note";el.style.left=n.x+"px";el.style.top=n.y+"px";el.style.zIndex=++z;
+  el.innerHTML='<div class="h"><span>Note</span><button aria-label="Delete note">&times;</button></div><div class="t" contenteditable="true" aria-label="Note text"></div>';
+  const t=el.querySelector(".t");t.textContent=n.text||"";t.addEventListener("input",()=>{n.text=t.textContent;save()});
+  el.querySelector("button").onclick=()=>{state.notes=state.notes.filter(x=>x!==n);el.remove();save()};
+  const h=el.querySelector(".h");let sx,sy,ox,oy,id=null;
+  h.addEventListener("pointerdown",e=>{if(e.target.tagName==="BUTTON")return;id=e.pointerId;h.setPointerCapture(id);sx=e.clientX;sy=e.clientY;ox=n.x;oy=n.y;el.style.zIndex=++z});
+  h.addEventListener("pointermove",e=>{if(id!==e.pointerId)return;n.x=clamp(ox+e.clientX-sx,0,BW-200);n.y=clamp(oy+e.clientY-sy,0,BH-110);el.style.left=n.x+"px";el.style.top=n.y+"px"});
+  h.addEventListener("pointerup",e=>{if(id===e.pointerId){id=null;n.x=snapv(n.x);n.y=snapv(n.y);el.style.left=n.x+"px";el.style.top=n.y+"px";save()}});
+  board.appendChild(el);return el;
+}
+function newNote(x,y){const n={x:clamp(x,0,BW-200),y:clamp(y,0,BH-110),text:"Write here..."};state.notes.push(n);const el=addNoteEl(n);save();const t=el.querySelector(".t");t.focus();document.getSelection().selectAllChildren(t)}
+
+/* ---------- drawer ---------- */
+const drawer=$("#drawer"),scrim=$("#scrim");let lastFocus=null;
+function openDrawer(id){
+  const t=TOOLS.find(x=>x.id===id);lastFocus=document.activeElement;
+  const done=state.steps[id]||[];
+  const links=[t.url,t.url2,t.url3].filter(Boolean);
+  drawer.innerHTML='<button class="close" aria-label="Close">&times;</button>'+
+   '<div class="cat" style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--mut)">'+esc(CATS[t.cat])+' &middot; '+esc(t.lvl)+' &middot; Free</div>'+
+   '<h2>'+esc(t.name)+'</h2><p style="margin:4px 0 0">'+esc(t.tag)+'</p>'+
+   '<h4>Think of it as</h4><div class="think">'+esc(t.think)+'</div>'+
+   '<h4>Use it when</h4><div>'+esc(t.when)+'</div>'+
+   '<h4>How to use it (tick as you go)</h4><ol>'+t.steps.map((s,i)=>'<li class="step'+(done[i]?" done":"")+'"><input type="checkbox" data-i="'+i+'"'+(done[i]?" checked":"")+' aria-label="Step '+(i+1)+'"><span>'+esc(s)+'</span></li>').join("")+'</ol>'+
+   '<h4>Worked example</h4><div class="ex">'+esc(t.ex)+'</div>'+
+   '<h4>Safety</h4><div class="warn">'+esc(t.warn)+'</div>'+
+   '<div class="acts">'+links.map((u,i)=>'<a class="btn dark" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="'+esc(u)+'">'+(i===0?"Open official site":"Alternative link "+(i+1))+' &#8599;</a>').join("")+
+   '<button class="btn" id="dCopy">Copy link</button><button class="btn" id="dKit">'+(state.kit.includes(id)?"In my kit":"Add to my kit")+'</button></div>';
+  drawer.classList.add("open");scrim.classList.add("on");drawer.setAttribute("aria-hidden","false");
+  drawer.querySelector(".close").onclick=closeDrawer;
+  drawer.querySelectorAll("input[type=checkbox]").forEach(cb=>cb.onchange=()=>{const a=state.steps[id]||(state.steps[id]=[]);a[+cb.dataset.i]=cb.checked;cb.parentElement.classList.toggle("done",cb.checked);save()});
+  $("#dCopy").onclick=()=>copy(t.url,"Link copied");
+  $("#dKit").onclick=()=>{addKit(id);$("#dKit").textContent="In my kit"};
+  drawer.querySelector(".close").focus();
+}
+function closeDrawer(){drawer.classList.remove("open");scrim.classList.remove("on");drawer.setAttribute("aria-hidden","true");if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+scrim.onclick=closeDrawer;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&drawer.classList.contains("open"))closeDrawer()});
+
+/* ---------- kit ---------- */
+function renderKit(){
+  const box=$("#kitItems");
+  if(!state.kit.length){box.innerHTML='<span class="empty">Drag a card here, or use Add to my kit.</span>';return}
+  box.innerHTML=state.kit.map(id=>{const t=TOOLS.find(x=>x.id===id);return '<span class="kit">'+esc(t.name.split(" (")[0])+'<button data-id="'+id+'" aria-label="Remove '+esc(t.name)+'">&times;</button></span>'}).join("");
+  box.querySelectorAll("button").forEach(b=>b.onclick=()=>{state.kit=state.kit.filter(x=>x!==b.dataset.id);save();renderKit()});
+}
+function addKit(id){if(!state.kit.includes(id)){state.kit.push(id);save();renderKit();toast("Added to your kit")}else toast("Already in your kit")}
+$("#kitCopy").onclick=()=>{if(!state.kit.length){toast("Kit is empty");return}
+  const lines=["CASE TOOL CHECKLIST",""].concat(state.kit.map(id=>{const t=TOOLS.find(x=>x.id===id);return "[ ] "+t.name+"\n    Use: "+t.when+"\n    Link: "+t.url}));
+  copy(lines.join("\n"),"Checklist copied")};
+$("#kitPrint").onclick=()=>{if(!state.kit.length){toast("Kit is empty");return}
+  const w=window.open("","_blank");if(!w){toast("Allow pop-ups to print");return}
+  w.document.write('<title>Case tool checklist</title><body style="font-family:Calibri,Arial,sans-serif;max-width:720px;margin:30px auto"><h1>Case tool checklist</h1>'+state.kit.map(id=>{const t=TOOLS.find(x=>x.id===id);return '<h3>&#9744; '+esc(t.name)+'</h3><p>'+esc(t.when)+'<br><small>'+esc(t.url)+'</small></p><ol>'+t.steps.map(s=>'<li>'+esc(s)+'</li>').join("")+'</ol>'}).join("")+'</body>');w.document.close();w.focus();w.print()};
+$("#kitClear").onclick=()=>{state.kit=[];save();renderKit()};
+
+/* ---------- finder ---------- */
+function setupFinder(){
+  const sel=$("#ask");QUESTIONS.forEach(q=>{const o=document.createElement("option");o.value=q[0];o.textContent=q[1];sel.appendChild(o)});
+  sel.onchange=()=>{
+    Object.values(cardEls).forEach(c=>c.classList.remove("hl"));
+    const q=QUESTIONS.find(x=>x[0]===sel.value);if(!q){$("#finderMsg").textContent="";return}
+    const names=q[2].map(id=>TOOLS.find(t=>t.id===id).name.split(" (")[0]);
+    $("#finderMsg").textContent="Try: "+names.join(", ");
+    q[2].forEach((id,i)=>{const c=cardEls[id];void c.offsetWidth;c.classList.add("hl");c.style.zIndex=++z;if(i===0){const p=state.pos[id];bw.scrollTo({left:Math.max(0,p.x-40),top:Math.max(0,p.y-40),behavior:"smooth"})}});
+  };
+}
+
+/* ---------- sha-256 (works on file:// too) ---------- */
+const K=[],H0=[];(function(){let n=2,c=0;while(c<64){let p=true;for(let d=2;d*d<=n;d++)if(n%d===0){p=false;break}if(p){K.push(Math.floor((Math.cbrt(n)%1)*4294967296));if(c<8)H0.push(Math.floor((Math.sqrt(n)%1)*4294967296));c++}n++}})();
+function sha256(str){
+  const m=new TextEncoder().encode(str),l=m.length,total=((l+9+63)>>6)<<6,b=new Uint8Array(total);b.set(m);b[l]=0x80;
+  const dv=new DataView(b.buffer);dv.setUint32(total-8,Math.floor(l*8/4294967296));dv.setUint32(total-4,(l*8)>>>0);
+  const h=H0.slice(),w=new Uint32Array(64),rr=(v,a)=>(v>>>a)|(v<<(32-a));
+  for(let o=0;o<total;o+=64){
+    for(let i=0;i<16;i++)w[i]=dv.getUint32(o+i*4);
+    for(let i=16;i<64;i++){const s0=rr(w[i-15],7)^rr(w[i-15],18)^(w[i-15]>>>3),s1=rr(w[i-2],17)^rr(w[i-2],19)^(w[i-2]>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0}
+    let[a,bb,c,d,e,f,g,hh]=h;
+    for(let i=0;i<64;i++){const S1=rr(e,6)^rr(e,11)^rr(e,25),ch=(e&f)^(~e&g),t1=(hh+S1+ch+K[i]+w[i])>>>0,S0=rr(a,2)^rr(a,13)^rr(a,22),mj=(a&bb)^(a&c)^(bb&c),t2=(S0+mj)>>>0;hh=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=bb;bb=a;a=(t1+t2)>>>0}
+    h[0]=(h[0]+a)>>>0;h[1]=(h[1]+bb)>>>0;h[2]=(h[2]+c)>>>0;h[3]=(h[3]+d)>>>0;h[4]=(h[4]+e)>>>0;h[5]=(h[5]+f)>>>0;h[6]=(h[6]+g)>>>0;h[7]=(h[7]+hh)>>>0;
+  }
+  return h.map(x=>x.toString(16).padStart(8,"0")).join("");
+}
+function hashLab(){
+  const t1=$("#t1"),t2=$("#t2");
+  function run(){
+    const a=sha256(t1.value),b=sha256(t2.value);let diff=0,ha="",hb="";
+    for(let i=0;i<64;i++){if(a[i]!==b[i]){diff++;ha+="<mark>"+a[i]+"</mark>";hb+="<mark>"+b[i]+"</mark>"}else{ha+=a[i];hb+=b[i]}}
+    $("#h1").innerHTML=ha;$("#h2").innerHTML=hb;
+    $("#diffMsg").textContent=t1.value===t2.value?"Same text, same fingerprint: all 64 characters match.":diff+" of 64 characters differ. Even a tiny change gives a completely different fingerprint.";
+  }
+  t1.oninput=t2.oninput=run;run();
+}
+function cmds(){
+  $("#cmds").innerHTML=CMDS.map((c,i)=>'<a href="#" data-i="'+i+'"><b>'+esc(c[0])+'</b><span style="font-family:Courier New,monospace;color:var(--ink)">'+esc(c[1])+'</span></a>').join("");
+  $("#cmds").querySelectorAll("a").forEach(a=>a.onclick=e=>{e.preventDefault();copy(CMDS[+a.dataset.i][1],"Command copied")});
+}
+
+/* ---------- init ---------- */
+load();build();setupFinder();hashLab();cmds();renderKit();
+if(!Object.keys(state.pos).length||TOOLS.some(t=>!state.pos[t.id])){layoutCat();state.lanes=true}
+setLanes(!!state.lanes);applyPos();
+const chips=$("#chips");
+[["all","All"]].concat(catKeys.map(k=>[k,CATS[k]])).forEach(([k,label])=>{const b=document.createElement("button");b.className="chip";b.textContent=label;b.setAttribute("aria-pressed",k==="all");b.onclick=()=>{filterCat=k;chips.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b));applyFilter()};chips.appendChild(b)});
+$("#q").oninput=e=>{query=e.target.value.trim().toLowerCase();applyFilter()};
+$("#bCat").onclick=()=>{animate(()=>{layoutCat();setLanes(true)})};
+$("#bGrid").onclick=()=>{animate(()=>{layoutGrid();setLanes(false)})};
+$("#bScatter").onclick=()=>{animate(()=>{layoutScatter();setLanes(false)})};
+$("#bNote").onclick=()=>newNote(bw.scrollLeft+60,bw.scrollTop+60);
+$("#bReset").onclick=()=>{if(!confirm("Reset the board, notes and kit?"))return;state={pos:{},notes:[],kit:[],steps:{},tipsHidden:false,snap:false};try{localStorage.removeItem("mtk1")}catch(e){}location.reload()};
+$("#snap").checked=!!state.snap;$("#snap").onchange=e=>{state.snap=e.target.checked;save()};
+board.addEventListener("dblclick",e=>{if(e.target===board){const r=board.getBoundingClientRect();newNote(e.clientX-r.left-100,e.clientY-r.top-14)}});
+if(state.tipsHidden)$("#tips").style.display="none";
+$("#tipsX").onclick=()=>{$("#tips").style.display="none";state.tipsHidden=true;save()};
+window.__sha256=sha256;
+</script>
+</body>
+</html>
